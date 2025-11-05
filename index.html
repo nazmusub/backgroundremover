@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Background Removal Tool</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .upload-area { border: 2px dashed #ccc; padding: 20px; text-align: center; margin: 20px 0; }
+        .preview { display: flex; margin-top: 20px; }
+        .preview img { max-width: 300px; margin: 0 10px; }
+        button { padding: 10px 20px; background: #007bff; color: white; border: none; cursor: pointer; }
+        button:disabled { background: #ccc; }
+        #loading { display: none; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <h1>Background Removal Tool</h1>
+    
+    <div class="upload-area" id="uploadArea">
+        <p>Drag & drop your image here or</p>
+        <button id="selectBtn">Select Image</button>
+        <input type="file" id="fileInput" accept="image/*" style="display: none;">
+    </div>
+    
+    <div id="loading">
+        <p>Processing image... Please wait</p>
+    </div>
+    
+    <div class="preview" id="preview" style="display: none;">
+        <div>
+            <h3>Original</h3>
+            <img id="originalImg">
+        </div>
+        <div>
+            <h3>Result</h3>
+            <img id="resultImg">
+        </div>
+    </div>
+    
+    <button id="processBtn" disabled>Remove Background</button>
+    <a id="downloadBtn" download style="display: none;">
+        <button>Download Result</button>
+    </a>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+            const selectBtn = document.getElementById('selectBtn');
+            const processBtn = document.getElementById('processBtn');
+            const preview = document.getElementById('preview');
+            const originalImg = document.getElementById('originalImg');
+            const resultImg = document.getElementById('resultImg');
+            const loading = document.getElementById('loading');
+            const downloadBtn = document.getElementById('downloadBtn');
+            
+            let selectedFile = null;
+            
+            // File selection handlers
+            selectBtn.addEventListener('click', () => fileInput.click());
+            fileInput.addEventListener('change', handleFileSelect);
+            
+            // Drag and drop handlers
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.style.borderColor = '#007bff';
+            });
+            
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.style.borderColor = '#ccc';
+            });
+            
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.style.borderColor = '#ccc';
+                if (e.dataTransfer.files.length) {
+                    handleFileSelect({ target: { files: e.dataTransfer.files } });
+                }
+            });
+            
+            // Process button handler
+            processBtn.addEventListener('click', processImage);
+            
+            function handleFileSelect(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                
+                if (!file.type.match('image.*')) {
+                    alert('Please select an image file');
+                    return;
+                }
+                
+                selectedFile = file;
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    originalImg.src = e.target.result;
+                    preview.style.display = 'flex';
+                    processBtn.disabled = false;
+                    resultImg.src = '';
+                    downloadBtn.style.display = 'none';
+                };
+                
+                reader.readAsDataURL(file);
+            }
+            
+            async function processImage() {
+                if (!selectedFile) return;
+                
+                processBtn.disabled = true;
+                loading.style.display = 'block';
+                
+                try {
+                    const formData = new FormData();
+                    formData.append('image', selectedFile);
+                    
+                    const response = await fetch('http://localhost:3000/remove-background', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(await response.text());
+                    }
+                    
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    resultImg.src = url;
+                    downloadBtn.href = url;
+                    downloadBtn.style.display = 'inline-block';
+                    
+                } catch (error) {
+                    console.error('Error:', error);
+                    alert('Error processing image: ' + error.message);
+                } finally {
+                    loading.style.display = 'none';
+                    processBtn.disabled = false;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
